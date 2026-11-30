@@ -4,7 +4,7 @@ Application de révision, organisée par année scolaire. Chaque matière a une 
 
 ## السنة الأولى متوسط (1AM)
 
-- **التربية الإسلامية** : carte mentale (sourate At-Tariq, أركان الإيمان، الطهارة، الصدق), texte de la sourate avec mode mémorisation, quiz à deux niveaux.
+- **التربية الإسلامية** : carte mentale en 2 pages (sourate At-Tariq, أركان الإيمان، الطهارة، الصدق ; sourate Al-An'am versets 95–99), onglet « القرآن الكريم » avec les deux textes et le mode mémorisation, explication verset par verset d'Al-An'am (mots difficiles, sens général, ماذا تعلّمت), cartes de mémorisation, quiz à deux niveaux.
 - **التربية العلمية** — الإنسان والصحة : carte mentale (مصدر الأغذية، تركيبها، دورها، الراتب الغذائي), mini-laboratoire d'expériences, quiz à deux niveaux.
 - **العلوم الفيزيائية** — الظواهر الكهربائية : carte mentale avec schémas, laboratoire de circuits interactifs, quiz à deux niveaux.
 - **التاريخ** — علم الآثار, ما قبل التاريخ et ses âges : carte mentale (الآثار وأنواعها، الخطوات المنهجية، المصطلحات، عصور ما قبل التاريخ : الحجري القديم، الوسيط، الحديث، المعدني، مواطن الإنسان القديم، تصنيف الآثار, frise chronologique), activités « رحلة عالم الآثار » et « آلة الزمن » (construire la ligne du temps « ابنِ خط الزمن » avec les âges puis les événements, associer chaque caractéristique à son âge, matériel ou écrit, où vivait l'homme préhistorique), cartes de mémorisation, quiz à deux niveaux (10+ questions par cours).
