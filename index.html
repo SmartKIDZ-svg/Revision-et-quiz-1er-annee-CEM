@@ -4832,14 +4832,92 @@ async function buildMapsPdf(srcs, onStep){
   put(`xref\n0 ${tot}\n0000000000 65535 f \n` + offs.slice(1).map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('') + `trailer\n<< /Size ${tot} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF\n`);
   return new Blob(parts, { type:'application/pdf' });
 }
+/* ---- صفحات الغلاف والفواصل للملف الشامل ---- */
+const DIV_COL = { islam:'#22305A', science:'#0F5257', physics:'#3A3FB0', history:'#9A3412', geo:'#0B5E8E', math:'#2B3FA0', civ1:'#9D174D', arab:'#1E3A8A', english:'#1E40AF', french:'#0F766E', civic:'#1F7A4D', sci5:'#0E7C66', geo5:'#A16207' };
+const DIV_EMO = { islam:['📖','🕌','🌙','⭐','🤲','📿'], science:['🔬','🌱','🍎','🥛','🧪','🥦'], physics:['💡','🔋','⚡','🔌','🧲','🔦'], history:['🏛️','🏺','⏳','🦴','📜','🗿'], geo:['🌍','🧭','🗺️','⛰️','🌋','☀️'], math:['📐','📏','🔢','⭕','🔺','➗'], civ1:['🤝','⚖️','🏫','🗳️','🕊️','👨‍👩‍👧'], arab:['📚','🖋️','📝','🗣️','🌴','📜'], english:['💬','🎧','⚽','🏠','📚','🌍'], french:['🥖','🍎','🥗','📖','✏️','🧀'], civic:['🏤','📮','📞','📰','📡','🏛️'], sci5:['🌿','🔥','💨','💧','🌡️','🌱'], geo5:['🗺️','🧭','🌍','🏔️','🏜️','🌊'] };
+const DIV_W = 1240, DIV_H = 1754, DIV_EF = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+const divFont = (w,px) => `${w} ${px}px 'Noto Naskh Arabic','Traditional Arabic','Segoe UI',Tahoma,serif`;
+function divMix(hex, a){ const n = parseInt(hex.slice(1),16), r = n>>16, g = (n>>8)&255, b = n&255, m = v => Math.round(v + (255-v)*a); return `rgb(${m(r)},${m(g)},${m(b)})`; }
+function divRR(x, X, Y, W, H, R){ x.beginPath(); x.moveTo(X+R,Y); x.arcTo(X+W,Y,X+W,Y+H,R); x.arcTo(X+W,Y+H,X,Y+H,R); x.arcTo(X,Y+H,X,Y,R); x.arcTo(X,Y,X+W,Y,R); x.closePath(); }
+async function divIcon(k){
+  let sv = (SICON[k]||'').replace(/currentColor/g,'#ffffff').replace(/width="\d+"/,'width="150"').replace(/height="\d+"/,'height="150"');
+  if(!sv) return null; if(!/xmlns=/.test(sv)) sv = sv.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');
+  const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sv);
+  try{ await im.decode(); return im; }catch(e){ return null; }
+}
+function divChips(x, items, top, col, maxRows){
+  const sm = items.length > 7, fs = sm ? 29 : 34; x.font = divFont(700, fs); const gap = 14, ph = sm ? 20 : 26, h = sm ? 52 : 62, lim = DIV_W - 120;
+  const rows = [[]]; let w = 0;
+  items.forEach(t=>{ const tw = x.measureText(t).width + ph*2; if(w + tw > lim && rows[rows.length-1].length){ rows.push([]); w = 0; } rows[rows.length-1].push([t,tw]); w += tw + gap; });
+  rows.slice(0, maxRows).forEach((r,ri)=>{
+    const tot = r.reduce((a,[,tw])=>a+tw,0) + gap*(r.length-1); let cx = DIV_W/2 + tot/2;
+    r.forEach(([t,tw])=>{ const y = top + ri*(h+12); divRR(x, cx-tw, y, tw, h, 31); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 3; x.strokeStyle = divMix(col,.55); x.stroke();
+      x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, cx - tw/2, y + h/2 + 2); cx -= tw + gap; });
+  });
+  return top + Math.min(rows.length, maxRows)*(h+12);
+}
+async function divPage(k, lvName, npg, idx, tot){
+  const sb = SUBJ[k], col = DIV_COL[k] || '#0F5257', E = DIV_EMO[k] || ['📘','✏️','⭐','📚','💡','🎯'];
+  const c = document.createElement('canvas'); c.width = DIV_W; c.height = DIV_H; const x = c.getContext('2d');
+  x.direction = 'rtl'; x.fillStyle = divMix(col,.93); x.fillRect(0,0,DIV_W,DIV_H);
+  for(let i=0;i<70;i++){ x.fillStyle = divMix(col, .8 + (i%3)*.05); x.beginPath(); x.arc((i*173)%DIV_W, (i*311)%DIV_H, 6 + (i%4)*4, 0, 7); x.fill(); }
+  x.fillStyle = col; x.beginPath(); x.moveTo(0,0); x.lineTo(DIV_W,0); x.lineTo(DIV_W,250); x.bezierCurveTo(DIV_W*.7,330,DIV_W*.3,170,0,260); x.closePath(); x.fill();
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = divFont(700, 40); x.fillText('الخرائط الذهنية · ' + lvName, DIV_W/2, 95);
+  x.font = divFont(700, 30); x.fillStyle = divMix(col,.75); x.fillText(`المادة ${idx} من ${tot}`, DIV_W/2, 160);
+  const cx = DIV_W/2, cy = 690, R = 300;
+  E.slice(1,5).forEach((e,i)=>{ const a = [200,145,35,-20][i]*Math.PI/180, px = cx + Math.cos(a)*415, py = cy + Math.sin(a)*415;
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(px, py, 88, 0, 7); x.fill(); x.lineWidth = 6; x.strokeStyle = divMix(col,.5); x.stroke();
+    x.font = `100px ${DIV_EF}`; x.fillStyle = '#000'; x.fillText(e, px, py + 6); });
+  x.fillStyle = divMix(col,.8); x.beginPath(); x.arc(cx, cy, R + 30, 0, 7); x.fill();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill(); x.lineWidth = 14; x.strokeStyle = col; x.stroke();
+  x.font = `290px ${DIV_EF}`; x.fillStyle = '#000'; x.fillText(E[0], cx, cy + 20);
+  const ic = await divIcon(k); divRR(x, cx-95, cy + R - 60, 190, 190, 48); x.fillStyle = col; x.fill(); x.lineWidth = 10; x.strokeStyle = '#fff'; x.stroke();
+  if(ic) x.drawImage(ic, cx-75, cy + R - 40, 150, 150);
+  x.fillStyle = col; x.font = divFont(700, 118); x.fillText(sb.title, cx, 1220);
+  x.font = divFont(700, 38); x.fillStyle = divMix(col,.25); x.fillText((npg===1 ? 'صفحة واحدة' : npg===2 ? 'صفحتان' : npg + (npg<11 ? ' صفحات' : ' صفحة')) + ' من الخرائط الذهنية', cx, 1320);
+  const less = [...new Set(Object.values(sb.L||{}).map(o=>o.n))];
+  if(less.length){ x.font = divFont(700, 34); x.fillStyle = col; x.fillText('الدروس', cx, 1400); divChips(x, less, 1430, col, 5); }
+  x.fillStyle = col; x.fillRect(0, DIV_H-46, DIV_W, 46);
+  return c.toDataURL('image/jpeg', .9);
+}
+async function divCover(lv, starts){
+  const L0 = LEVELS[lv], col = lv==='y1am' ? '#0F5257' : '#1F7A4D';
+  const c = document.createElement('canvas'); c.width = DIV_W; c.height = DIV_H; const x = c.getContext('2d');
+  x.direction = 'rtl'; const g = x.createLinearGradient(0,0,DIV_W,DIV_H); g.addColorStop(0, col); g.addColorStop(1, '#1E40AF'); x.fillStyle = g; x.fillRect(0,0,DIV_W,DIV_H);
+  for(let i=0;i<60;i++){ x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.arc((i*197)%DIV_W, (i*283)%DIV_H, 10 + (i%5)*8, 0, 7); x.fill(); }
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `200px ${DIV_EF}`; x.fillStyle = '#000'; x.fillText('🦊', DIV_W/2, 250);
+  x.fillStyle = '#fff'; x.font = divFont(700, 120); x.fillText('الخرائط الذهنية', DIV_W/2, 450);
+  x.font = divFont(700, 64); x.fillStyle = '#FDE68A'; x.fillText(L0.n, DIV_W/2, 560);
+  x.font = divFont(700, 34); x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText('مراجعة دروسي · الفصل الأول', DIV_W/2, 635);
+  const n = L0.subj.length, cols = 2, cw = 500, ch = n > 8 ? 150 : 170, top = 730;
+  for(let i=0;i<n;i++){
+    const k = L0.subj[i], r = Math.floor(i/cols), cI = i%cols, X = DIV_W/2 + (cI===0 ? 20 : -20 - cw), Y = top + r*(ch+20);
+    divRR(x, X, Y, cw, ch, 32); x.fillStyle = '#fff'; x.fill();
+    const kc = DIV_COL[k] || col; divRR(x, X + cw - 130, Y + (ch-110)/2, 110, 110, 28); x.fillStyle = divMix(kc,.85); x.fill();
+    x.font = `70px ${DIV_EF}`; x.fillStyle = '#000'; x.fillText((DIV_EMO[k]||['📘'])[0], X + cw - 75, Y + ch/2 + 4);
+    x.textAlign = 'right'; x.fillStyle = kc; x.font = divFont(700, 40); x.fillText(SUBJ[k].title, X + cw - 150, Y + ch/2 - 22);
+    x.font = divFont(700, 28); x.fillStyle = '#475569'; x.fillText('الصفحة ' + starts[i], X + cw - 150, Y + ch/2 + 30); x.textAlign = 'center';
+  }
+  return c.toDataURL('image/jpeg', .9);
+}
+async function levelPages(lv, onStep){
+  const L0 = LEVELS[lv]; try{ await document.fonts.load(divFont(700, 40), 'ابت'); await document.fonts.ready; }catch(e){}
+  const starts = [], out = []; let p = 2;
+  L0.subj.forEach(k=>{ starts.push(p); p += 1 + PG(SUBJ[k]).length; });
+  out.push(await divCover(lv, starts));
+  for(let i=0;i<L0.subj.length;i++){ const k = L0.subj[i]; if(onStep) onStep(SUBJ[k].title);
+    out.push(await divPage(k, L0.n, PG(SUBJ[k]).length, i+1, L0.subj.length)); out.push(...PG(SUBJ[k])); }
+  return out;
+}
 $('#lvDl').addEventListener('click', async ()=>{
   const b = $('#lvDl'), lv = b.dataset.lv, L0 = LEVELS[lv];
   if(!L0 || b.getAttribute('aria-busy')==='true') return;
   const lab = b.querySelector('span'), sm = b.querySelector('small'), old = [lab.textContent, sm.textContent];
   b.setAttribute('aria-busy','true');
   try{
-    const srcs = L0.subj.flatMap(k=>PG(SUBJ[k]));
     lab.textContent = 'جاري تحضير الملف…';
+    const srcs = await levelPages(lv, t=>{ sm.textContent = 'صفحة الفاصل: ' + t; });
     const blob = await buildMapsPdf(srcs, (i,n)=>{ sm.textContent = `صفحة ${i} من ${n}`; });
     const name = 'cartes-mentales-' + (lv==='y1am' ? '1AM' : '5AP') + '.pdf';
     if(DLNS){ await DLNS.save({ filename:name, data:blob }); }
