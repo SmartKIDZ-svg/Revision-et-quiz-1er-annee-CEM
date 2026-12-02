@@ -399,6 +399,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
 
 /* Levels & flip cards */
+.lvdl{align-self:stretch;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px;text-align:start;border:0;border-radius:20px;padding:12px 18px;margin:4px 0 10px;cursor:pointer;color:#fff;background:linear-gradient(135deg,#0F5257,#1E40AF);box-shadow:0 5px 0 #0B3A3E;font:inherit}
+.lvdl svg{grid-row:span 2}.lvdl span{font-weight:800;font-size:19px}.lvdl small{font-size:13.5px;opacity:.9}
+.lvdl:active{transform:translateY(3px);box-shadow:0 2px 0 #0B3A3E}.lvdl[aria-busy="true"]{opacity:.8;cursor:progress}
 .lvback{align-self:flex-start;border:2px solid var(--line);background:var(--surface);border-radius:14px;min-height:46px;padding:4px 16px;font-weight:700;font-size:16px;cursor:pointer;color:var(--ink)}
 .sicon .lvn{font-size:30px;font-weight:700;line-height:1}
 .fcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px;margin-bottom:16px}
@@ -821,6 +824,7 @@ img{max-width:100%}
       <p id="shSub">اختر السنة الدراسية</p>
     </div>
     <button type="button" class="lvback" id="lvBack" hidden>→ كل السنوات</button>
+    <button type="button" class="lvdl" id="lvDl" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>تحميل كل الخرائط الذهنية</span><small>ملف PDF واحد · A4 · جاهز للطباعة</small></button>
     <div class="scards" id="scards"></div>
     <p class="shint">في كل مادة: خريطة ذهنية على شكل صورة تكبّرها، ونشاط تفاعلي، ثم مسابقة بمستويين (متوسط وصعب).</p>
   </section>
@@ -4692,7 +4696,8 @@ function showSubjects(lv){
   $('#subjects').hidden = false; $('#subj').hidden = true; SUB = null;
   const L0 = LEVELS[lv];
   $('.shint').hidden = false;
-  $('#lvBack').hidden = !L0; $('#lvBack').dataset.to = ''; $('#lvBack').textContent = '→ كل السنوات';
+  $('#lvBack').hidden = !L0; $('#lvBack').dataset.to = '';
+  $('#lvDl').hidden = !L0; $('#lvDl').dataset.lv = L0 ? lv : ''; $('#lvBack').textContent = '→ كل السنوات';
   $('#shTitle').textContent = L0 ? L0.n : 'مراجعة دروسي';
   $('#shSub').textContent = L0 ? 'اختر المادة' : 'اختر السنة الدراسية';
   $('#scards').classList.toggle('sq', !!L0);
@@ -4788,6 +4793,61 @@ $('#mapPrint').addEventListener('click', ()=>{
   pa.innerHTML = pg.map((src,i)=>`<img alt="${SB().alt} ${i+1}" src="${src}">`).join('');
   const ims = [...pa.querySelectorAll('img')];
   Promise.all(ims.map(im=>im.complete && im.naturalWidth ? 1 : new Promise(r=>{ im.onload = im.onerror = r; }))).then(()=>{ try{ window.print(); }catch(e){} });
+});
+/* ================= تحميل كل الخرائط الذهنية لمستوى (PDF A4) ================= */
+async function jpgBytes(src){
+  let u8 = new Uint8Array(await (await fetch(src)).arrayBuffer());
+  if(!(u8[0]===0xFF && u8[1]===0xD8)){
+    const im = new Image(); im.src = src; await im.decode();
+    const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0);
+    u8 = new Uint8Array(await (await new Promise(r=>c.toBlob(r,'image/jpeg',.88))).arrayBuffer());
+  }
+  let i = 2, w = 0, h = 0, n = 3;
+  while(i < u8.length){
+    if(u8[i]!==0xFF){ i++; continue; }
+    const m = u8[i+1], L = (u8[i+2]<<8) | u8[i+3];
+    if(m>=0xC0 && m<=0xCF && m!==0xC4 && m!==0xC8 && m!==0xCC){ h = (u8[i+5]<<8)|u8[i+6]; w = (u8[i+7]<<8)|u8[i+8]; n = u8[i+9]; break; }
+    i += 2 + L;
+  }
+  return { u8, w, h, n };
+}
+async function buildMapsPdf(srcs, onStep){
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const put = x => { const b = typeof x==='string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const N = srcs.length, W = 595.28, H = 841.89, M = 14;
+  put('%PDF-1.4\n%âãÏÓ\n');
+  offs[1] = len; put('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  offs[2] = len; put(`2 0 obj\n<< /Type /Pages /Count ${N} /Kids [${srcs.map((_,i)=>`${5+3*i} 0 R`).join(' ')}] >>\nendobj\n`);
+  for(let i=0;i<N;i++){
+    const im = await jpgBytes(srcs[i]), o = 3+3*i;
+    const k = Math.min((W-2*M)/im.w, (H-2*M)/im.h), dw = im.w*k, dh = im.h*k, x = (W-dw)/2, y = H-M-dh;
+    offs[o] = len; put(`${o} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /${im.n===1?'DeviceGray':im.n===4?'DeviceCMYK':'DeviceRGB'} /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.u8.length} >>\nstream\n`); put(im.u8); put('\nendstream\nendobj\n');
+    const cs = `q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`;
+    offs[o+1] = len; put(`${o+1} 0 obj\n<< /Length ${cs.length} >>\nstream\n${cs}\nendstream\nendobj\n`);
+    offs[o+2] = len; put(`${o+2} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${o} 0 R >> >> /Contents ${o+1} 0 R >>\nendobj\n`);
+    if(onStep) onStep(i+1, N);
+  }
+  const xr = len, tot = 3+3*N;
+  put(`xref\n0 ${tot}\n0000000000 65535 f \n` + offs.slice(1).map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('') + `trailer\n<< /Size ${tot} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF\n`);
+  return new Blob(parts, { type:'application/pdf' });
+}
+$('#lvDl').addEventListener('click', async ()=>{
+  const b = $('#lvDl'), lv = b.dataset.lv, L0 = LEVELS[lv];
+  if(!L0 || b.getAttribute('aria-busy')==='true') return;
+  const lab = b.querySelector('span'), sm = b.querySelector('small'), old = [lab.textContent, sm.textContent];
+  b.setAttribute('aria-busy','true');
+  try{
+    const srcs = L0.subj.flatMap(k=>PG(SUBJ[k]));
+    lab.textContent = 'جاري تحضير الملف…';
+    const blob = await buildMapsPdf(srcs, (i,n)=>{ sm.textContent = `صفحة ${i} من ${n}`; });
+    const name = 'cartes-mentales-' + (lv==='y1am' ? '1AM' : '5AP') + '.pdf';
+    if(DLNS){ await DLNS.save({ filename:name, data:blob }); }
+    else { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 60000); }
+    lab.textContent = 'تم التحميل ✔'; sm.textContent = `${srcs.length} صفحة · ${L0.subj.length} مواد`;
+    setTimeout(()=>{ lab.textContent = old[0]; sm.textContent = old[1]; }, 4000);
+  }catch(e){ lab.textContent = 'تعذّر التحميل، أعد المحاولة'; sm.textContent = old[1]; setTimeout(()=>{ lab.textContent = old[0]; }, 4000); }
+  b.removeAttribute('aria-busy');
 });
 window.addEventListener('hashchange', route);
 
