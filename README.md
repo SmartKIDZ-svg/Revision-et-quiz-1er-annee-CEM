@@ -35,4 +35,4 @@ Dans l'application : 5ème année primaire → « مواضيع الاختبار�
 
 ### Section « أسئلة خاصة بالاختبار » (importance en %)
 Chaque question porte un badge = nombre de sujets d'examen de l'application où la notion tombe ÷ nombre de sujets ; les questions sont triées de la plus probable à la moins probable, avec des cartes de mémorisation et une page « خريطة خاصة بالاختبار » dans la carte mentale.
-Matières couvertes : الجغرافيا 5AP (7 sujets), التربية الإسلامية 5AP (8), التربية المدنية 5AP (8), التربية العلمية 5AP (8), التربية الإسلامية 1AM (8 examens), اللغة العربية 1AM (8 examens).
+Matières couvertes : الجغرافيا 5AP (7 sujets), التربية الإسلامية 5AP (8), التربية المدنية 5AP (8), التربية العلمية 5AP (8), التربية الإسلامية 1AM (8 examens ; cours ajoutés : مولد النبي ﷺ et مكانة القرآن الكريم والسنة النبوية), اللغة العربية 1AM (8 examens).
